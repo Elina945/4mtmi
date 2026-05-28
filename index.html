@@ -1,0 +1,316 @@
+HTML
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>星际算术师：暗物质危机 (带全息草稿板)</title>
+    <style>
+        body {
+            background-color: #1a0b19; /* 暗紫色太空主题 */
+            color: #ff9ff3;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+        .main-wrapper {
+            display: flex;
+            gap: 20px;
+        }
+        .game-container, .scratchpad-container {
+            background-color: #2d162e;
+            border: 2px solid #f368e0;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 0 25px rgba(243, 104, 224, 0.4);
+        }
+        .game-container {
+            width: 450px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+        }
+        .scratchpad-container {
+            width: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1, h2 { margin-top: 0; color: #ff9f43; text-align: center; }
+        h2 { font-size: 22px; margin-bottom: 15px; }
+        .stats-board {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 2px dashed #6a3a6b;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .hp-text { color: #ff4757; }
+        .exp-text { color: #1dd1a1; }
+        .question-box {
+            font-size: 28px;
+            margin: 20px 0;
+            background: #150914;
+            padding: 15px;
+            border-radius: 8px;
+            color: #fff;
+            border: 1px solid #6a3a6b;
+        }
+        input[type="number"] {
+            background: #1a0b19;
+            color: #fff;
+            border: 2px solid #f368e0;
+            padding: 12px;
+            font-size: 20px;
+            width: 60%;
+            border-radius: 5px;
+            text-align: center;
+            outline: none;
+            margin: 0 auto;
+        }
+        button {
+            background: #f368e0;
+            color: #fff;
+            border: none;
+            padding: 12px 20px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: 0.2s;
+        }
+        button:hover { background: #ff9ff3; color: #1a0b19; }
+        .btn-clear { background: #150914; color: #ff9ff3; border: 1px solid #6a3a6b; }
+        .btn-clear:hover { background: #2d162e; color: #fff;}
+        .log-box {
+            margin-top: 20px;
+            min-height: 50px;
+            color: #c8d6e5;
+            flex-grow: 1;
+        }
+        pre {
+            background: #000;
+            color: #1dd1a1; /* 正确直式用荧光绿显示 */
+            padding: 15px;
+            border-radius: 8px;
+            display: inline-block;
+            text-align: left;
+            font-size: 22px;
+            margin-top: 15px;
+            border: 1px dashed #f368e0;
+        }
+        canvas {
+            background-color: #150914;
+            border: 2px dashed #f368e0;
+            border-radius: 10px;
+            cursor: crosshair;
+            touch-action: none; /* 阻止平板/手机上书写时网页滚动 */
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    <div class="game-container">
+        <h1>🌌 暗物质护盾控制台</h1>
+        <div class="stats-board">
+            <span id="title-display">初级护盾员</span>
+            <span class="hp-text" id="hp-display">护盾: 100/100</span>
+            <span class="exp-text" id="exp-display">能量: 0/30</span>
+        </div>
+
+        <div id="game-area">
+            <div style="color: #c8d6e5;">🛸 敌军来袭！请在右侧列直式计算，并在此输入答案：</div>
+            <div class="question-box" id="question-display">加载中...</div>
+            
+            <input type="number" id="answer-input" placeholder="输入减法答案" onkeypress="handleEnter(event)">
+            <br>
+            <button onclick="submitAnswer()">激活护盾！</button>
+        </div>
+
+        <div class="log-box" id="log-display"></div>
+    </div>
+
+    <div class="scratchpad-container">
+        <h2>✍️ 减法直式草稿板</h2>
+        <canvas id="scratchpad" width="350" height="400"></canvas>
+        <button class="btn-clear" onclick="clearPad()">🧹 清空草稿</button>
+    </div>
+</div>
+
+<script>
+    // --- 减法游戏逻辑 ---
+    let player = { hp: 100, exp: 0, level: 1 };
+    let currentNum1 = 0;
+    let currentNum2 = 0;
+    let correctAnswer = 0;
+
+    const titles = ["初级护盾员", "星际反击者", "暗物质大师", "虚空守卫将", "宇宙法则神"];
+
+    function initGame() {
+        generateQuestion();
+        updateBoard();
+        initCanvas();
+    }
+
+    function generateQuestion() {
+        // 确保被减数(大数)在前，减数(小数)在后，结果为10000以内的正整数
+        currentNum1 = Math.floor(Math.random() * 8000) + 1500; // 1500 ~ 9499
+        currentNum2 = Math.floor(Math.random() * (currentNum1 - 500)) + 100; // 比大数小
+        correctAnswer = currentNum1 - currentNum2;
+        
+        document.getElementById("question-display").innerText = `${currentNum1} - ${currentNum2} = ?`;
+        document.getElementById("answer-input").value = "";
+        document.getElementById("answer-input").focus();
+        
+        // 换题时自动帮学生擦干净草稿板
+        clearPad();
+    }
+
+    function updateBoard() {
+        let titleIndex = Math.min(player.level - 1, titles.length - 1);
+        document.getElementById("title-display").innerText = `${titles[titleIndex]} (Lv.${player.level})`;
+        document.getElementById("hp-display").innerText = `护盾: ${player.hp}/100`;
+        document.getElementById("exp-display").innerText = `能量: ${player.exp}/${player.level * 30}`;
+    }
+
+    function showVerticalMath() {
+        let n1 = currentNum1.toString().padStart(4, ' ');
+        let n2 = currentNum2.toString().padStart(4, ' ');
+        let ans = correctAnswer.toString().padStart(4, ' ');
+        return `<pre>\n  ${n1}\n- ${n2}\n------\n  ${ans}\n</pre>`;
+    }
+
+    function submitAnswer() {
+        if (player.hp <= 0) return;
+
+        let inputVal = document.getElementById("answer-input").value;
+        if (inputVal === "") return;
+
+        let answer = parseInt(inputVal);
+        let log = document.getElementById("log-display");
+
+        if (answer === correctAnswer) {
+            log.innerHTML = `<span style="color: #1dd1a1;">🛡️ 护盾完美激活！成功抵御攻击，获得 10 点能量！</span>`;
+            player.exp += 10;
+            if (player.exp >= player.level * 30) {
+                player.exp -= player.level * 30;
+                player.level++;
+                player.hp = 100; // 升级恢复满生命值
+                log.innerHTML += `<br><span style="color: #ff9f43;">🎉 能量等级突破！护盾充能完毕！</span>`;
+            }
+            generateQuestion();
+        } else {
+            player.hp -= 15;
+            log.innerHTML = `<span style="color: #ff4757;">❌ 护盾崩溃！计算错误！</span><br>系统演示标准借位直式：<br>` + showVerticalMath();
+            if (player.hp <= 0) {
+                player.hp = 0;
+                log.innerHTML += `<br><b>💥 基地失守！游戏结束。请刷新网页重新挑战！</b>`;
+                document.getElementById("game-area").style.display = "none";
+            } else {
+                generateQuestion();
+            }
+        }
+        updateBoard();
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') submitAnswer();
+    }
+
+    // --- HTML5 Canvas 草稿板逻辑 ---
+    let canvas, ctx, isDrawing = false;
+
+    function initCanvas() {
+        canvas = document.getElementById('scratchpad');
+        ctx = canvas.getContext('2d');
+        
+        // 电脑鼠标事件
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        // 触屏设备事件（支持iPad、平板、触屏手机）
+        canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+        canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+        canvas.addEventListener('touchend', stopDrawing);
+    }
+
+    function getMousePos(evt) {
+        let rect = canvas.getBoundingClientRect();
+        return {
+            x: evt.clientX - rect.left,
+            y: evt.clientY - rect.top
+        };
+    }
+
+    function getTouchPos(evt) {
+        let rect = canvas.getBoundingClientRect();
+        return {
+            x: evt.touches[0].clientX - rect.left,
+            y: evt.touches[0].clientY - rect.top
+        };
+    }
+
+    function startDrawing(e) {
+        isDrawing = true;
+        let pos = getMousePos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+    }
+
+    function handleTouchStart(e) {
+        e.preventDefault(); // 阻止滚动屏幕
+        isDrawing = true;
+        let pos = getTouchPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+    }
+
+    function draw(e) {
+        if (!isDrawing) return;
+        let pos = getMousePos(e);
+        
+        ctx.lineWidth = 3;             // 笔触粗细
+        ctx.lineCap = 'round';         // 圆润笔头
+        ctx.strokeStyle = '#ff9ff3';   // 荧光粉色笔迹
+        
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+    }
+
+    function handleTouchMove(e) {
+        e.preventDefault(); // 阻止滚动屏幕
+        if (!isDrawing) return;
+        let pos = getTouchPos(e);
+        
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#ff9ff3';
+        
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+    }
+
+    function stopDrawing() {
+        isDrawing = false;
+        ctx.beginPath();
+    }
+
+    function clearPad() {
+        if(ctx) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+
+    window.onload = initGame;
+</script>
+
+</body>
+</html>
